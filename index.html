@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<title>Eclipse Mars.2 - Swing Designer Симулатор</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
+  body { margin: 0; padding: 0; background: #e1e1e1; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  
+  /* Меню бар */
+  .menubar { background: #f0f0f0; border-bottom: 1px solid #ccc; display: flex; padding: 2px 5px; font-size: 13px; }
+  .menu-item { padding: 4px 10px; cursor: pointer; position: relative; }
+  .menu-item:hover { background: #cce8ff; }
+  
+  .dropdown { display: none; position: absolute; top: 100%; left: 0; background: #fff; border: 1px solid #999; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); z-index: 1000; min-width: 160px; }
+  .dropdown.show { display: block; }
+  .dd-item { padding: 6px 14px; cursor: pointer; color: #000; position: relative; display: flex; justify-content: space-between; align-items: center; }
+  .dd-item:hover { background: #0078d7; color: #fff; }
+  
+  .submenu { display: none; position: absolute; top: -1px; left: 100%; background: #fff; border: 1px solid #999; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); min-width: 190px; }
+  .dd-item:hover > .submenu { display: block; }
+  
+  /* Тулбар */
+  .toolbar { background: #f5f5f5; border-bottom: 1px solid #ccc; padding: 4px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn-run { background: #28a745; color: white; border: none; padding: 5px 14px; border-radius: 3px; cursor: pointer; font-weight: bold; }
+  .btn-run:hover { background: #218838; }
+  .btn-run:disabled { background: #aaa; cursor: not-allowed; }
+  .btn-preset { background: #0078d7; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 12px; font-weight: bold; }
+  .btn-preset:hover { background: #005a9e; }
+  .btn-save { background: #555; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 12px; font-weight: bold; }
+  .btn-save:hover:not(:disabled) { background: #333; }
+  .btn-save:disabled { background: #aaa; cursor: not-allowed; }
+  .guide-badge { margin-left: auto; background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 4px 10px; border-radius: 3px; font-size: 12px; font-weight: bold; }
+
+  /* Основна работна площ */
+  .workspace { display: flex; flex: 1; overflow: hidden; }
+  
+  /* Package Explorer */
+  .pkg-explorer { width: 250px; background: #fff; border-right: 1px solid #ccc; display: flex; flex-direction: column; }
+  .panel-header { background: #e8e8e8; padding: 5px 8px; font-size: 12px; font-weight: bold; border-bottom: 1px solid #ccc; color: #333; }
+  .tree { padding: 8px; font-size: 13px; flex: 1; overflow-y: auto; }
+  .tree-item { padding: 4px 6px; cursor: pointer; border-radius: 2px; }
+  .tree-item:hover { background: #e5f3ff; }
+  .tree-indent-1 { margin-left: 15px; }
+  .tree-indent-2 { margin-left: 30px; }
+  .tree-indent-3 { margin-left: 45px; }
+
+  /* Редактор */
+  .editor-area { flex: 1; display: flex; flex-direction: column; background: #f9f9f9; }
+  .editor-tabs { background: #e0e0e0; border-bottom: 1px solid #ccc; display: flex; height: 28px; }
+  .editor-tab { background: #fff; padding: 5px 12px; font-size: 12px; border-right: 1px solid #ccc; font-weight: bold; }
+  .editor-content { flex: 1; display: flex; overflow: hidden; position: relative; }
+  
+  #sourceView { width: 100%; height: 100%; padding: 12px; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; border: none; resize: none; outline: none; background: #fff; color: #000; user-select: text; line-height: 1.5; }
+  
+  /* Design View */
+  #designView { display: none; width: 100%; height: 100%; flex-direction: row; }
+  .wb-structure { width: 235px; background: #fff; border-right: 1px solid #ccc; display: flex; flex-direction: column; }
+  .properties-panel { flex: 1; overflow-y: auto; font-size: 12px; }
+  .prop-row { display: flex; border-bottom: 1px solid #eee; }
+  .prop-name { width: 45%; padding: 5px 6px; background: #f7f7f7; border-right: 1px solid #eee; font-weight: 500; }
+  .prop-val { width: 55%; padding: 2px; }
+  .prop-val input { width: 100%; border: 1px solid #ccc; padding: 3px 4px; font-size: 12px; user-select: text; }
+
+  .wb-palette { width: 165px; background: #f0f0f0; border-right: 1px solid #ccc; padding: 5px; font-size: 12px; }
+  .palette-cat { font-weight: bold; background: #dcdcdc; padding: 4px 6px; margin-top: 5px; margin-bottom: 4px; }
+  .palette-item { padding: 5px 6px; cursor: pointer; border: 1px solid transparent; }
+  .palette-item:hover { background: #e0eef9; border-color: #99d1ff; }
+  .palette-item.active { background: #cce8ff; border-color: #0078d7; font-weight: bold; }
+
+  .wb-canvas-area { flex: 1; background: #e9e9e9; padding: 20px; overflow: auto; position: relative; }
+  
+  .jframe-window { width: 460px; height: 330px; background: #f0f0f0; border: 2px solid #0078d7; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; flex-direction: column; position: relative; }
+  .jframe-titlebar { background: #0078d7; color: white; padding: 5px 8px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; cursor: pointer; }
+  .jframe-content { flex: 1; position: relative; overflow: hidden; }
+  .jframe-content.border-layout { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+
+  /* Swing компоненти */
+  .swing-comp { position: absolute; border: 1px dashed transparent; }
+  .swing-comp.movable { cursor: move; }
+  .swing-comp.locked { position: relative !important; left: auto !important; top: auto !important; width: 95% !important; margin: 4px auto; cursor: pointer; }
+  .swing-comp.selected { border: 1px dashed #ff0000; outline: 1px solid rgba(255,0,0,0.3); }
+  .comp-jlabel { font-size: 13px; color: #000; padding: 2px; white-space: nowrap; }
+  .comp-jtextfield { background: #fff; border: 1px solid #7a7a7a; padding: 2px 4px; font-size: 13px; }
+  .comp-jbutton { background: #e1e1e1; border: 1px solid #adadad; padding: 3px 10px; font-size: 13px; text-align: center; }
+
+  .bottom-tabs { background: #e0e0e0; border-top: 1px solid #ccc; display: flex; padding-left: 5px; }
+  .btab { padding: 4px 14px; font-size: 12px; cursor: pointer; border: 1px solid transparent; border-top: none; }
+  .btab.active { background: #fff; border-color: #ccc; font-weight: bold; }
+
+  /* Контекстно меню с подменюта */
+  .context-menu { display: none; position: fixed; background: #fff; border: 1px solid #999; box-shadow: 2px 2px 6px rgba(0,0,0,0.25); z-index: 1500; font-size: 12px; min-width: 180px; }
+  
+  /* Модални прозорци */
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 2000; align-items: center; justify-content: center; }
+  .modal { background: #f0f0f0; border: 1px solid #666; width: 390px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); font-size: 13px; }
+  .modal-header { background: #fff; padding: 8px 12px; font-weight: bold; border-bottom: 1px solid #ccc; }
+  .modal-body { padding: 15px; }
+  .modal-body input { width: 100%; padding: 6px; margin-top: 6px; border: 1px solid #999; user-select: text; }
+  .modal-footer { padding: 8px 12px; background: #e5e5e5; border-top: 1px solid #ccc; text-align: right; }
+  .modal-footer button { padding: 5px 14px; margin-left: 5px; cursor: pointer; }
+
+  /* Дърво в съветника New -> Other */
+  .wizard-tree { background: #fff; border: 1px solid #999; height: 150px; overflow-y: auto; padding: 6px; margin-top: 6px; }
+  .w-node { padding: 3px 6px; cursor: pointer; }
+  .w-node:hover { background: #e5f3ff; }
+  .w-node.selected { background: #0078d7; color: #fff; }
+
+  /* Run Mode */
+  .run-window { width: 460px; height: 330px; background: #f0f0f0; border: 1px solid #333; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; flex-direction: column; }
+  .run-titlebar { background: #2b579a; color: white; padding: 5px 10px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+  .run-close { background: #e81123; color: white; border: none; padding: 2px 8px; cursor: pointer; font-weight: bold; }
+  .run-content { flex: 1; position: relative; }
+  
+  .joptionpane { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #f0f0f0; border: 1px solid #555; box-shadow: 0 5px 20px rgba(0,0,0,0.4); z-index: 3000; min-width: 260px; }
+  .jop-header { background: #fff; padding: 5px 10px; font-size: 12px; font-weight: bold; border-bottom: 1px solid #ccc; }
+  .jop-body { padding: 20px; display: flex; align-items: center; gap: 15px; font-size: 13px; }
+  .jop-icon { width: 28px; height: 28px; background: #0078d7; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-family: serif; font-size: 18px; }
+  .jop-footer { padding: 8px; text-align: center; background: #e5e5e5; }
+  .action-btn { width: 100%; margin-top: 8px; padding: 6px; background: #0078d7; color: #fff; border: none; border-radius: 2px; cursor: pointer; font-weight: bold; }
+  .action-btn:hover { background: #005a9e; }
+</style>
+</head>
+<body>
+
+  <!-- Меню бар -->
+  <div class="menubar">
+    <div class="menu-item" id="menuFile">File
+      <div class="dropdown" id="fileDropdown">
+        <div class="dd-item">New <span>&#9656;</span>
+          <div class="submenu">
+            <div class="dd-item" id="btnNewJavaProject">Java Project</div>
+          </div>
+        </div>
+        <div class="dd-item" id="menuSaveCode">Save (.java)</div>
+      </div>
+    </div>
+    <div class="menu-item">Edit</div>
+    <div class="menu-item">Source</div>
+    <div class="menu-item">Refactor</div>
+    <div class="menu-item">Window</div>
+    <div class="menu-item">Help</div>
+  </div>
+
+  <!-- Тулбар -->
+  <div class="toolbar">
+    <button class="btn-run" id="runBtn" disabled>Run</button>
+    <button class="btn-save" id="btnSaveCode" disabled>Запиши код (.java)</button>
+    <button class="btn-preset" id="btnLoadTask1">Зареди Зад. 1 (Productdig)</button>
+    <span style="font-size: 12px; color: #555;">Eclipse IDE for Java Developers (Mars.2)</span>
+    <div class="guide-badge" id="stepGuide">Стъпка 1: File &rarr; New &rarr; Java Project или „Зареди Зад. 1“</div>
+  </div>
+
+  <!-- Основна работна площ -->
+  <div class="workspace">
+    <div class="pkg-explorer">
+      <div class="panel-header">Package Explorer</div>
+      <div class="tree" id="pkgTree">
+        <div style="color:#888; font-size:12px;">Няма създадени проекти.</div>
+      </div>
+    </div>
+
+    <div class="editor-area">
+      <div class="editor-tabs" id="editorTabs"></div>
+      
+      <div class="editor-content" id="editorContent" style="display:none;">
+        <textarea id="sourceView" spellcheck="false"></textarea>
+        
+        <div id="designView">
+          <div class="wb-structure">
+            <div class="panel-header">Properties</div>
+            <div class="properties-panel" id="propertiesPanel">
+              <div style="padding:10px; color:#666;">Маркирайте елемент от формата</div>
+            </div>
+          </div>
+
+          <div class="wb-palette">
+            <div class="panel-header">Palette</div>
+            <div class="palette-cat">Layouts</div>
+            <div class="palette-item" id="tool-absolute">Absolute Layout</div>
+            <div class="palette-cat">Components</div>
+            <div class="palette-item" id="tool-jlabel">JLabel</div>
+            <div class="palette-item" id="tool-jtextfield">JTextField</div>
+            <div class="palette-item" id="tool-jbutton">JButton</div>
+          </div>
+
+          <div class="wb-canvas-area">
+            <div class="jframe-window" id="designFrame">
+              <div class="jframe-titlebar" id="frameTitleBar">
+                <span id="designFrameTitle">JFrame</span>
+                <span>_ &square; &times;</span>
+              </div>
+              <div class="jframe-content border-layout" id="designCanvas"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-tabs" id="bottomTabs" style="display:none;">
+        <div class="btab active" id="tabSource">Source</div>
+        <div class="btab" id="tabDesign">Design</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Контекстно меню за src -->
+  <div class="context-menu" id="ctxSrc">
+    <div class="dd-item">New <span>&#9656;</span>
+      <div class="submenu">
+        <div class="dd-item" id="ctxNewPkg">Package</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Контекстно меню за пакета -->
+  <div class="context-menu" id="ctxPkg">
+    <div class="dd-item">New <span>&#9656;</span>
+      <div class="submenu">
+        <div class="dd-item" id="ctxNewOther">Other...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Контекстно меню за .java файла -->
+  <div class="context-menu" id="ctxFile">
+    <div class="dd-item">Open With <span>&#9656;</span>
+      <div class="submenu">
+        <div class="dd-item" id="ctxOpenWB">WindowBuilder Editor</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модал 1: New Java Project -->
+  <div class="modal-overlay" id="projectModal">
+    <div class="modal">
+      <div class="modal-header">New Java Project</div>
+      <div class="modal-body">
+        <label>Project name:</label>
+        <input type="text" id="inpProjectName" placeholder="напр. Productdig">
+      </div>
+      <div class="modal-footer">
+        <button id="btnFinishProject">Finish</button>
+        <button class="btnCloseModal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модал 2: New Java Package -->
+  <div class="modal-overlay" id="packageModal">
+    <div class="modal">
+      <div class="modal-header">New Java Package</div>
+      <div class="modal-body">
+        <label>Name (въведете edu.school):</label>
+        <input type="text" id="inpPkgName" value="edu.school">
+      </div>
+      <div class="modal-footer">
+        <button id="btnFinishPkg">Finish</button>
+        <button class="btnCloseModal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модал 3: New -> Other -> WindowBuilder -> Swing Designer -> JFrame -->
+  <div class="modal-overlay" id="wizardModal">
+    <div class="modal">
+      <div class="modal-header">Select a wizard</div>
+      <div class="modal-body">
+        <label>Изберете WindowBuilder &rarr; Swing Designer &rarr; JFrame:</label>
+        <div class="wizard-tree">
+          <div class="w-node" id="wizWB">&#9656; WindowBuilder</div>
+          <div class="w-node" id="wizSD" style="display:none; padding-left:20px;">&#9656; Swing Designer</div>
+          <div class="w-node" id="wizJF" style="display:none; padding-left:40px;">JFrame</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnWizardNext" disabled>Next &gt;</button>
+        <button class="btnCloseModal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модал 4: Име на JFrame -->
+  <div class="modal-overlay" id="jframeModal">
+    <div class="modal">
+      <div class="modal-header">New JFrame</div>
+      <div class="modal-body">
+        <label>Name (завършващо на Frame, напр. ProductdigFrame):</label>
+        <input type="text" id="inpFrameName" placeholder="ProductdigFrame">
+      </div>
+      <div class="modal-footer">
+        <button id="btnFinishFrame">Finish</button>
+        <button class="btnCloseModal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Прозорец при изпълнение (Run) -->
+  <div class="modal-overlay" id="runModal">
+    <div class="run-window">
+      <div class="run-titlebar">
+        <span id="runWindowTitle">JFrame</span>
+        <button class="run-close" id="btnCloseRun">&times;</button>
+      </div>
+      <div class="run-content" id="runCanvas"></div>
+    </div>
+  </div>
+
+<script>
+  var state = {
+    project: null,
+    pkg: null,
+    frameClass: null,
+    hasAbsoluteLayout: false,
+    frameTitle: "",
+    activeTool: null,
+    selectedId: null,
+    components: []
+  };
+
+  function getCalcInstructionTemplate(inputVar, outputVar) {
+    var srcVar = inputVar || 'txtNumber';
+    var dstVar = outputVar || 'txtPr';
+    var pad = '\n\t\t\t\t';
+    return [
+      '// 1) Вземи текста, въведен от потребителя в текстово поле ' + srcVar + ', преобразувай го в цяло число и го запомни в целочислена променлива n.',
+      '',
+      '// 2) Инициализирай целочислена променлива pr със стойността на произведението на цифрите на числото. (Цифрата на единиците на двуцифрено число, представено в десетична бр.с-ма, е остатък от целочисленото деление на числото на 10, а цифрата на десетиците – частното от това деление.)',
+      '',
+      '// 3) В текстово поле ' + dstVar + ' изведи преобразуваната от цяло число в символен низ стойност на произведението.',
+      ''
+    ].join(pad);
+  }
+
+  function getClearInstructionTemplate(inputVar, outputVar) {
+    var srcVar = inputVar || 'txtNumber';
+    var dstVar = outputVar || 'txtPr';
+    var pad = '\n\t\t\t\t';
+    return [
+      '// Подсказка: В двете текстови полета (' + srcVar + ' и ' + dstVar + ') изведете празен низ "".',
+      '// Пример: ' + srcVar + '.setText(""); ' + dstVar + '.setText("");',
+      ''
+    ].join(pad);
+  }
+
+  function getExitInstructionTemplate() {
+    var pad = '\n\t\t\t\t';
+    return [
+      '// Подсказка: Затворете приложението с System.exit(0);',
+      ''
+    ].join(pad);
+  }
+
+  function getTemplateForButton(comp) {
+    var textFields = state.components.filter(function(c) { return c.type === 'jtextfield'; });
+    var inputComp = textFields.find(function(c) { return c.varName !== 'txtPr' && c.varName !== 'txtpr'; }) || textFields[0];
+    var outputComp = textFields.find(function(c) { return c.varName === 'txtPr' || c.varName === 'txtpr'; }) || textFields[1];
+    var inputVar = inputComp ? inputComp.varName : 'txtNumber';
+    var outputVar = outputComp ? outputComp.varName : 'txtPr';
+
+    var labelLower = (comp.text || '').toLowerCase();
+    var varLower = (comp.varName || '').toLowerCase();
+    if (labelLower.indexOf('изчист') !== -1 || varLower.indexOf('clear') !== -1) {
+      return getClearInstructionTemplate(inputVar, outputVar);
+    }
+    if (labelLower.indexOf('изход') !== -1 || varLower.indexOf('exit') !== -1) {
+      return getExitInstructionTemplate();
+    }
+    return getCalcInstructionTemplate(inputVar, outputVar);
+  }
+
+  function updateGuide(text) {
+    document.getElementById('stepGuide').textContent = text;
+  }
+
+  function closeAllMenus() {
+    document.getElementById('fileDropdown').classList.remove('show');
+    document.getElementById('ctxSrc').style.display = 'none';
+    document.getElementById('ctxPkg').style.display = 'none';
+    document.getElementById('ctxFile').style.display = 'none';
+  }
+
+  function closeModals() {
+    document.getElementById('projectModal').style.display = 'none';
+    document.getElementById('packageModal').style.display = 'none';
+    document.getElementById('wizardModal').style.display = 'none';
+    document.getElementById('jframeModal').style.display = 'none';
+  }
+
+  document.addEventListener('click', function() {
+    closeAllMenus();
+  });
+
+  function saveJavaCodeFile() {
+    if (!state.frameClass) return;
+    syncCodeFromTextarea();
+    var code = document.getElementById('sourceView').value;
+    try {
+      localStorage.setItem('eclipse_sim_' + state.frameClass + '.java', code);
+    } catch (err) {}
+    var blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = state.frameClass + '.java';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    updateGuide('Записан е файл ' + state.frameClass + '.java (и в локалната памет на браузъра).');
+  }
+
+  document.getElementById('btnSaveCode').addEventListener('click', saveJavaCodeFile);
+  document.getElementById('menuSaveCode').addEventListener('click', function(e) {
+    e.stopPropagation();
+    closeAllMenus();
+    saveJavaCodeFile();
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (!state.frameClass) return;
+      e.preventDefault();
+      syncCodeFromTextarea();
+      try {
+        localStorage.setItem('eclipse_sim_' + state.frameClass + '.java', document.getElementById('sourceView').value);
+      } catch (err) {}
+      updateGuide('Кодът е записан (Ctrl+S). Натиснете „Запиши код (.java)“ за изтегляне на файл.');
+    }
+  });
+
+  // Зареждане на структура за Зад. 1 (Productdig)
+  document.getElementById('btnLoadTask1').addEventListener('click', function() {
+    state.project = 'Productdig';
+    state.pkg = 'edu.school';
+    state.frameClass = 'ProductdigFrame';
+    state.frameTitle = 'Productdig';
+    state.hasAbsoluteLayout = true;
+    state.activeTool = null;
+    state.selectedId = null;
+
+    state.components = [
+      { id: 'c_lbl_1', type: 'jlabel', varName: 'lblPrompt', text: 'Въведи двуцифрено число!', x: 24, y: 22, width: 240, height: 22, hasListener: false, actionCode: '' },
+      { id: 'c_txt_number', type: 'jtextfield', varName: 'txtNumber', text: '34', x: 24, y: 52, width: 150, height: 26, hasListener: false, actionCode: '' },
+      { id: 'c_lbl_2', type: 'jlabel', varName: 'lblResult', text: 'Произведение на цифрите:', x: 24, y: 94, width: 220, height: 22, hasListener: false, actionCode: '' },
+      { id: 'c_txt_pr', type: 'jtextfield', varName: 'txtPr', text: '', x: 24, y: 122, width: 150, height: 26, hasListener: false, actionCode: '' },
+      { id: 'c_btn_calc', type: 'jbutton', varName: 'btnCalc', text: 'Изчисли', x: 196, y: 52, width: 115, height: 26, hasListener: true, actionCode: getCalcInstructionTemplate('txtNumber', 'txtPr') },
+      { id: 'c_btn_clear', type: 'jbutton', varName: 'btnClear', text: 'Изчисти', x: 196, y: 88, width: 115, height: 26, hasListener: true, actionCode: getClearInstructionTemplate('txtNumber', 'txtPr') },
+      { id: 'c_btn_exit', type: 'jbutton', varName: 'btnExit', text: 'Изход', x: 196, y: 124, width: 115, height: 26, hasListener: true, actionCode: getExitInstructionTemplate() }
+    ];
+
+    renderTree();
+    openFileInEditor();
+    document.getElementById('bottomTabs').style.display = 'flex';
+    document.getElementById('designFrameTitle').textContent = state.frameTitle;
+    document.getElementById('designCanvas').classList.remove('border-layout');
+    renderCanvasComponents();
+    selectComponent('c_txt_number');
+    switchTab('design');
+    updateGuide('Заредена е Зад. 1. Попълнете кода на бутоните в Source и натиснете Run или Запиши код (.java).');
+  });
+
+  // Меню File
+  document.getElementById('menuFile').addEventListener('click', function(e) {
+    e.stopPropagation();
+    var dd = document.getElementById('fileDropdown');
+    var isOpen = dd.classList.contains('show');
+    closeAllMenus();
+    if (!isOpen) dd.classList.add('show');
+  });
+
+  document.getElementById('btnNewJavaProject').addEventListener('click', function(e) {
+    e.stopPropagation();
+    closeAllMenus();
+    closeModals();
+    document.getElementById('projectModal').style.display = 'flex';
+    document.getElementById('inpProjectName').focus();
+  });
+
+  var closeBtns = document.querySelectorAll('.btnCloseModal');
+  for (var i = 0; i < closeBtns.length; i++) closeBtns[i].addEventListener('click', closeModals);
+
+  document.getElementById('btnFinishProject').addEventListener('click', function() {
+    var name = document.getElementById('inpProjectName').value.trim();
+    if (!name) { alert("Въведете име на проекта!"); return; }
+    state.project = name;
+    closeModals();
+    renderTree();
+    updateGuide("Стъпка 2: Десен бутон върху 'src' -> New -> Package (edu.school)");
+  });
+
+  document.getElementById('ctxNewPkg').addEventListener('click', function(e) {
+    e.stopPropagation();
+    closeAllMenus();
+    closeModals();
+    document.getElementById('packageModal').style.display = 'flex';
+  });
+
+  document.getElementById('btnFinishPkg').addEventListener('click', function() {
+    var name = document.getElementById('inpPkgName').value.trim();
+    if (!name) { alert("Въведете име на пакета!"); return; }
+    state.pkg = name;
+    closeModals();
+    renderTree();
+    updateGuide("Стъпка 3: Десен бутон върху '" + name + "' -> New -> Other... -> WindowBuilder -> Swing Designer -> JFrame");
+  });
+
+  document.getElementById('ctxNewOther').addEventListener('click', function(e) {
+    e.stopPropagation();
+    closeAllMenus();
+    closeModals();
+    document.getElementById('wizSD').style.display = 'none';
+    document.getElementById('wizJF').style.display = 'none';
+    document.getElementById('wizJF').classList.remove('selected');
+    document.getElementById('btnWizardNext').disabled = true;
+    document.getElementById('wizardModal').style.display = 'flex';
+  });
+
+  document.getElementById('wizWB').addEventListener('click', function() { document.getElementById('wizSD').style.display = 'block'; });
+  document.getElementById('wizSD').addEventListener('click', function() { document.getElementById('wizJF').style.display = 'block'; });
+  document.getElementById('wizJF').addEventListener('click', function() {
+    document.getElementById('wizJF').classList.add('selected');
+    document.getElementById('btnWizardNext').disabled = false;
+  });
+
+  document.getElementById('btnWizardNext').addEventListener('click', function() {
+    closeModals();
+    document.getElementById('jframeModal').style.display = 'flex';
+    document.getElementById('inpFrameName').focus();
+  });
+
+  document.getElementById('btnFinishFrame').addEventListener('click', function() {
+    var name = document.getElementById('inpFrameName').value.trim();
+    if (!name) { alert("Въведете име на прозореца (напр. ProductdigFrame)!"); return; }
+    state.frameClass = name;
+    closeModals();
+    renderTree();
+    openFileInEditor();
+    updateGuide("Стъпка 4: Десен бутон върху '" + name + ".java' -> Open With -> WindowBuilder Editor");
+  });
+
+  function renderTree() {
+    var tree = document.getElementById('pkgTree');
+    tree.innerHTML = '';
+
+    var pEl = document.createElement('div');
+    pEl.className = 'tree-item';
+    pEl.innerHTML = '<b>' + state.project + '</b>';
+    tree.appendChild(pEl);
+
+    var sEl = document.createElement('div');
+    sEl.className = 'tree-item tree-indent-1';
+    sEl.textContent = 'src';
+    sEl.addEventListener('contextmenu', function(e) {
+      e.preventDefault(); e.stopPropagation(); closeAllMenus();
+      var m = document.getElementById('ctxSrc');
+      m.style.left = e.pageX + 'px'; m.style.top = e.pageY + 'px'; m.style.display = 'block';
+    });
+    tree.appendChild(sEl);
+
+    if (state.pkg) {
+      var pkgEl = document.createElement('div');
+      pkgEl.className = 'tree-item tree-indent-2';
+      pkgEl.textContent = state.pkg;
+      pkgEl.addEventListener('contextmenu', function(e) {
+        e.preventDefault(); e.stopPropagation(); closeAllMenus();
+        var m = document.getElementById('ctxPkg');
+        m.style.left = e.pageX + 'px'; m.style.top = e.pageY + 'px'; m.style.display = 'block';
+      });
+      tree.appendChild(pkgEl);
+    }
+
+    if (state.frameClass) {
+      var fEl = document.createElement('div');
+      fEl.className = 'tree-item tree-indent-3';
+      fEl.textContent = state.frameClass + '.java';
+      fEl.addEventListener('click', openFileInEditor);
+      fEl.addEventListener('contextmenu', function(e) {
+        e.preventDefault(); e.stopPropagation(); closeAllMenus();
+        var m = document.getElementById('ctxFile');
+        m.style.left = e.pageX + 'px'; m.style.top = e.pageY + 'px'; m.style.display = 'block';
+      });
+      tree.appendChild(fEl);
+    }
+  }
+
+  function openFileInEditor() {
+    document.getElementById('editorTabs').innerHTML = '<div class="editor-tab">' + state.frameClass + '.java</div>';
+    document.getElementById('editorContent').style.display = 'flex';
+    document.getElementById('runBtn').disabled = false;
+    document.getElementById('btnSaveCode').disabled = false;
+    generateJavaCode();
+  }
+
+  document.getElementById('ctxOpenWB').addEventListener('click', function(e) {
+    e.stopPropagation(); closeAllMenus();
+    document.getElementById('bottomTabs').style.display = 'flex';
+    updateGuide("Стъпка 4б: Отдолу превключете на изглед 'Design'");
+  });
+
+  function switchTab(mode) {
+    document.getElementById('tabSource').classList.toggle('active', mode === 'source');
+    document.getElementById('tabDesign').classList.toggle('active', mode === 'design');
+    if (mode === 'source') {
+      document.getElementById('sourceView').style.display = 'block';
+      document.getElementById('designView').style.display = 'none';
+    } else {
+      document.getElementById('sourceView').style.display = 'none';
+      document.getElementById('designView').style.display = 'flex';
+      updateGuide("Стъпка 5 и 6: Задайте title на формата и свойствата Variable на компонентите");
+    }
+  }
+
+  document.getElementById('tabSource').addEventListener('click', function() { switchTab('source'); });
+  document.getElementById('tabDesign').addEventListener('click', function() { switchTab('design'); });
+
+  function selectTool(tool) {
+    state.activeTool = tool;
+    var items = document.querySelectorAll('.palette-item');
+    for (var i = 0; i < items.length; i++) items[i].classList.remove('active');
+    document.getElementById('tool-' + tool).classList.add('active');
+  }
+
+  document.getElementById('tool-absolute').addEventListener('click', function() { selectTool('absolute'); });
+  document.getElementById('tool-jlabel').addEventListener('click', function() { selectTool('jlabel'); });
+  document.getElementById('tool-jtextfield').addEventListener('click', function() { selectTool('jtextfield'); });
+  document.getElementById('tool-jbutton').addEventListener('click', function() { selectTool('jbutton'); });
+  document.getElementById('frameTitleBar').addEventListener('click', function() { selectComponent('frame'); });
+
+  document.getElementById('designCanvas').addEventListener('click', function(e) {
+    if (e.target.id !== 'designCanvas') return;
+    if (state.activeTool === 'absolute') {
+      state.hasAbsoluteLayout = true;
+      document.getElementById('designCanvas').classList.remove('border-layout');
+      clearTool();
+      renderCanvasComponents();
+      generateJavaCode();
+      updateGuide("Absolute Layout е приложен! Вече можете свободно да местите елементите върху формата.");
+      return;
+    }
+    if (state.activeTool) {
+      var rect = e.target.getBoundingClientRect();
+      addComponent(state.activeTool, Math.round(e.clientX - rect.left), Math.round(e.clientY - rect.top));
+      clearTool();
+    } else {
+      selectComponent('frame');
+    }
+  });
+
+  function clearTool() {
+    state.activeTool = null;
+    var items = document.querySelectorAll('.palette-item');
+    for (var i = 0; i < items.length; i++) items[i].classList.remove('active');
+  }
+
+  function addComponent(type, x, y) {
+    var count = state.components.filter(function(c) { return c.type === type; }).length + 1;
+    var varName = '', text = '', w = 100, h = 25;
+    if (type === 'jlabel') { varName = 'lblLabel' + count; text = 'New label'; w = 120; h = 22; }
+    if (type === 'jtextfield') { varName = 'txtField' + count; text = ''; w = 130; h = 24; }
+    if (type === 'jbutton') { varName = 'btnButton' + count; text = 'New button'; w = 105; h = 26; }
+
+    var comp = { id: 'c_' + Date.now(), type: type, varName: varName, text: text, x: x, y: y, width: w, height: h, hasListener: false, actionCode: '' };
+    state.components.push(comp);
+    renderCanvasComponents();
+    selectComponent(comp.id);
+    generateJavaCode();
+  }
+
+  function openButtonEvent(comp) {
+    comp.hasListener = true;
+    if (!comp.actionCode || !comp.actionCode.trim()) {
+      comp.actionCode = getTemplateForButton(comp);
+    }
+    generateJavaCode();
+    switchTab('source');
+    updateGuide("Въведете кода под коментарите в actionPerformed и натиснете Run (или Запиши код).");
+
+    var ta = document.getElementById('sourceView');
+    var code = ta.value;
+    var marker = comp.varName + '.addActionListener';
+    var idx = code.indexOf(marker);
+    if (idx !== -1) {
+      var commentIdx = code.indexOf('//', idx);
+      if (commentIdx !== -1) {
+        var linePos = code.indexOf('\n', commentIdx);
+        if (linePos !== -1) {
+          ta.focus();
+          ta.setSelectionRange(linePos + 1, linePos + 1);
+        }
+      }
+    }
+  }
+
+  function renderCanvasComponents() {
+    var canvas = document.getElementById('designCanvas');
+    canvas.innerHTML = '';
+
+    state.components.forEach(function(c) {
+      var el = document.createElement('div');
+      var layoutClass = state.hasAbsoluteLayout ? 'movable' : 'locked';
+      el.className = 'swing-comp ' + layoutClass + (state.selectedId === c.id ? ' selected' : '');
+      el.style.left = c.x + 'px'; el.style.top = c.y + 'px';
+      el.style.width = c.width + 'px'; el.style.height = c.height + 'px';
+
+      if (c.type === 'jlabel') { el.classList.add('comp-jlabel'); el.textContent = c.text; }
+      if (c.type === 'jtextfield') { el.classList.add('comp-jtextfield'); el.textContent = c.text; }
+      if (c.type === 'jbutton') {
+        el.classList.add('comp-jbutton'); el.textContent = c.text;
+        el.addEventListener('dblclick', function(e) { e.stopPropagation(); openButtonEvent(c); });
+      }
+
+      el.addEventListener('mousedown', function(e) {
+        e.stopPropagation();
+        selectComponent(c.id);
+        if (!state.hasAbsoluteLayout) return;
+        var startX = e.clientX - c.x, startY = e.clientY - c.y;
+        function onMove(ev) {
+          c.x = Math.max(0, Math.min(350, ev.clientX - startX));
+          c.y = Math.max(0, Math.min(250, ev.clientY - startY));
+          el.style.left = c.x + 'px'; el.style.top = c.y + 'px';
+          generateJavaCode();
+        }
+        function onUp() { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+        document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+      });
+
+      canvas.appendChild(el);
+    });
+  }
+
+  function selectComponent(id) {
+    state.selectedId = id;
+    renderCanvasComponents();
+    var panel = document.getElementById('propertiesPanel');
+    panel.innerHTML = '';
+
+    if (id === 'frame') {
+      addPropRow(panel, 'Component', 'JFrame', true);
+      addPropRow(panel, 'title', state.frameTitle, false, function(val) {
+        state.frameTitle = val;
+        document.getElementById('designFrameTitle').textContent = val || 'JFrame';
+        generateJavaCode();
+      });
+      return;
+    }
+
+    var comp = state.components.find(function(c) { return c.id === id; });
+    if (!comp) return;
+
+    var hint = comp.type === 'jlabel' ? 'lbl...' : (comp.type === 'jtextfield' ? 'txtNumber / txtPr' : 'btn...');
+    addPropRow(panel, 'Type', comp.type, true);
+    addPropRow(panel, 'Variable (' + hint + ')', comp.varName, false, function(val) { comp.varName = val.trim() || comp.varName; generateJavaCode(); });
+    addPropRow(panel, 'text', comp.text, false, function(val) { comp.text = val; renderCanvasComponents(); generateJavaCode(); });
+    addPropRow(panel, 'width', comp.width, false, function(val) { comp.width = parseInt(val, 10) || 60; renderCanvasComponents(); generateJavaCode(); });
+    addPropRow(panel, 'height', comp.height, false, function(val) { comp.height = parseInt(val, 10) || 22; renderCanvasComponents(); generateJavaCode(); });
+
+    if (comp.type === 'jbutton') {
+      var box = document.createElement('div');
+      box.style.padding = '8px';
+      var hintDiv = document.createElement('div');
+      hintDiv.style.fontSize = '11px'; hintDiv.style.color = '#0056b3';
+      hintDiv.innerHTML = 'Щракнете <b>двукратно</b> върху бутона във формата или използвайте бутона отдолу:';
+      box.appendChild(hintDiv);
+      var btnCode = document.createElement('button');
+      btnCode.className = 'action-btn'; btnCode.textContent = 'Отвори actionPerformed (код)';
+      btnCode.addEventListener('click', function() { openButtonEvent(comp); });
+      box.appendChild(btnCode);
+      panel.appendChild(box);
+    }
+  }
+
+  function addPropRow(panel, label, value, readOnly, onChange) {
+    var row = document.createElement('div'); row.className = 'prop-row';
+    var nameDiv = document.createElement('div'); nameDiv.className = 'prop-name'; nameDiv.textContent = label;
+    var valDiv = document.createElement('div'); valDiv.className = 'prop-val';
+    if (readOnly) { valDiv.style.padding = '4px'; valDiv.textContent = value; }
+    else {
+      var inp = document.createElement('input'); inp.type = 'text'; inp.value = value;
+      inp.addEventListener('input', function() { onChange(inp.value); });
+      valDiv.appendChild(inp);
+    }
+    row.appendChild(nameDiv); row.appendChild(valDiv); panel.appendChild(row);
+  }
+
+  function generateJavaCode() {
+    var lines = [
+      'package ' + state.pkg + ';', '',
+      'import java.awt.EventQueue;', 'import java.awt.BorderLayout;',
+      'import javax.swing.JFrame;', 'import javax.swing.JPanel;', 'import javax.swing.border.EmptyBorder;',
+      'import javax.swing.JLabel;', 'import javax.swing.JTextField;', 'import javax.swing.JButton;',
+      'import javax.swing.JOptionPane;', 'import java.awt.event.ActionListener;', 'import java.awt.event.ActionEvent;', '',
+      'public class ' + state.frameClass + ' extends JFrame {', '', '	private JPanel contentPane;'
+    ];
+
+    state.components.forEach(function(c) {
+      if (c.type === 'jtextfield') lines.push('	private JTextField ' + c.varName + ';');
+      else if (c.type === 'jlabel') lines.push('	private JLabel ' + c.varName + ';');
+    });
+
+    lines.push(
+      '', '	public static void main(String[] args) {',
+      '		EventQueue.invokeLater(new Runnable() {', '			public void run() {',
+      '				try {', '					' + state.frameClass + ' frame = new ' + state.frameClass + '();',
+      '					frame.setVisible(true);', '				} catch (Exception e) { e.printStackTrace(); }',
+      '			}', '		});', '	}', '', '	public ' + state.frameClass + '() {'
+    );
+    if (state.frameTitle) lines.push('		setTitle("' + state.frameTitle + '");');
+    lines.push(
+      '		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);', '		setBounds(100, 100, 450, 300);',
+      '		contentPane = new JPanel();', '		contentPane.setBorder(new EmptyBorder(5, 5, 5, 5));',
+      '		' + (state.hasAbsoluteLayout ? 'contentPane.setLayout(null);' : 'contentPane.setLayout(new BorderLayout(0, 0));'),
+      '		setContentPane(contentPane);', ''
+    );
+
+    state.components.forEach(function(c) {
+      if (c.type === 'jlabel') {
+        lines.push('		' + c.varName + ' = new JLabel("' + c.text + '");');
+        if (state.hasAbsoluteLayout) lines.push('		' + c.varName + '.setBounds(' + c.x + ', ' + c.y + ', ' + c.width + ', ' + c.height + ');');
+        lines.push('		contentPane.add(' + c.varName + ');', '');
+      } else if (c.type === 'jtextfield') {
+        lines.push('		' + c.varName + ' = new JTextField("' + c.text + '");');
+        if (state.hasAbsoluteLayout) lines.push('		' + c.varName + '.setBounds(' + c.x + ', ' + c.y + ', ' + c.width + ', ' + c.height + ');');
+        lines.push('		contentPane.add(' + c.varName + ');', '');
+      } else if (c.type === 'jbutton') {
+        lines.push('		JButton ' + c.varName + ' = new JButton("' + c.text + '");');
+        if (c.hasListener) {
+          lines.push('		' + c.varName + '.addActionListener(new ActionListener() {', '			public void actionPerformed(ActionEvent e) {',
+            '				' + (c.actionCode ? c.actionCode : ''), '			}', '		});');
+        }
+        if (state.hasAbsoluteLayout) lines.push('		' + c.varName + '.setBounds(' + c.x + ', ' + c.y + ', ' + c.width + ', ' + c.height + ');');
+        lines.push('		contentPane.add(' + c.varName + ');', '');
+      }
+    });
+
+    lines.push('	}', '}');
+    document.getElementById('sourceView').value = lines.join('\n');
+  }
+
+  function syncCodeFromTextarea() {
+    var code = document.getElementById('sourceView').value;
+    state.components.forEach(function(btn) {
+      if (btn.type !== 'jbutton') return;
+      var marker = btn.varName + '.addActionListener';
+      var idx = code.indexOf(marker);
+      if (idx === -1) return;
+      var apIdx = code.indexOf('actionPerformed', idx);
+      if (apIdx === -1) return;
+      var openBrace = code.indexOf('{', apIdx);
+      if (openBrace === -1) return;
+
+      var depth = 1, pos = openBrace + 1;
+      while (pos < code.length && depth > 0) {
+        if (code[pos] === '{') depth++;
+        else if (code[pos] === '}') depth--;
+        pos++;
+      }
+      if (depth === 0) {
+        btn.hasListener = true;
+        btn.actionCode = code.substring(openBrace + 1, pos - 1).trim();
+      }
+    });
+  }
+
+  document.getElementById('sourceView').addEventListener('input', syncCodeFromTextarea);
+
+  document.getElementById('runBtn').addEventListener('click', function() {
+    syncCodeFromTextarea();
+    document.getElementById('runWindowTitle').textContent = state.frameTitle || state.frameClass;
+    var runCanvas = document.getElementById('runCanvas');
+    runCanvas.innerHTML = '';
+    var runtimeInputs = {}, runtimeLabels = {};
+
+    state.components.forEach(function(c, index) {
+      var x = state.hasAbsoluteLayout ? c.x : 20;
+      var y = state.hasAbsoluteLayout ? c.y : (20 + index * 35);
+      var w = state.hasAbsoluteLayout ? c.width : 380;
+      var h = state.hasAbsoluteLayout ? c.height : 28;
+
+      if (c.type === 'jlabel') {
+        var lbl = document.createElement('div');
+        lbl.style.position = 'absolute'; lbl.style.left = x + 'px'; lbl.style.top = y + 'px'; lbl.style.fontSize = '13px';
+        lbl.textContent = c.text;
+        runCanvas.appendChild(lbl);
+        runtimeLabels[c.varName] = lbl;
+      } else if (c.type === 'jtextfield') {
+        var inp = document.createElement('input');
+        inp.type = 'text'; inp.value = c.text;
+        inp.style.position = 'absolute'; inp.style.left = x + 'px'; inp.style.top = y + 'px';
+        inp.style.width = w + 'px'; inp.style.height = h + 'px'; inp.style.fontSize = '13px';
+        runCanvas.appendChild(inp);
+        runtimeInputs[c.varName] = inp;
+      } else if (c.type === 'jbutton') {
+        var btn = document.createElement('button');
+        btn.textContent = c.text;
+        btn.style.position = 'absolute'; btn.style.left = x + 'px'; btn.style.top = y + 'px';
+        btn.style.width = w + 'px'; btn.style.height = h + 'px'; btn.style.fontSize = '13px'; btn.style.cursor = 'pointer';
+        btn.addEventListener('click', function() { executeJavaAction(c.actionCode, runtimeInputs, runtimeLabels); });
+        runCanvas.appendChild(btn);
+      }
+    });
+
+    document.getElementById('runModal').style.display = 'flex';
+  });
+
+  document.getElementById('btnCloseRun').addEventListener('click', closeRun);
+
+  function closeRun() {
+    var dialogs = document.querySelectorAll('.joptionpane');
+    for (var i = 0; i < dialogs.length; i++) dialogs[i].remove();
+    document.getElementById('runModal').style.display = 'none';
+  }
+
+  function stripComments(code) {
+    return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  }
+
+  function findInputByName(inputs, name) {
+    if (inputs[name]) return inputs[name];
+    var lower = name.toLowerCase();
+    for (var k in inputs) {
+      if (Object.prototype.hasOwnProperty.call(inputs, k) && k.toLowerCase() === lower) return inputs[k];
+    }
+    return null;
+  }
+
+  function extractBalancedSetTextCalls(code) {
+    var calls = [];
+    var re = /(\w+)\.setText\(/g;
+    var m;
+    while ((m = re.exec(code)) !== null) {
+      var targetName = m[1];
+      var start = re.lastIndex;
+      var depth = 1, pos = start, inQuote = false;
+      while (pos < code.length && depth > 0) {
+        var ch = code[pos];
+        if (ch === '"' && code[pos - 1] !== '\\') inQuote = !inQuote;
+        else if (!inQuote) {
+          if (ch === '(') depth++;
+          else if (ch === ')') { depth--; if (depth === 0) break; }
+        }
+        pos++;
+      }
+      if (depth === 0) {
+        calls.push({ targetName: targetName, expr: code.substring(start, pos).trim() });
+        re.lastIndex = pos + 1;
+      }
+    }
+    return calls;
+  }
+
+  function executeJavaAction(code, inputs, labels) {
+    if (!code) return;
+    var cleanCode = stripComments(code);
+    if (cleanCode.indexOf('System.exit(0)') !== -1) { closeRun(); return; }
+
+    var vars = {};
+    var parseRegex = /(?:int\s+)?(\w+)\s*=\s*Integer\.parseInt\(\s*(\w+)\.getText\(\)(?:\.trim\(\))?\s*\)\s*;?/g;
+    var match;
+    while ((match = parseRegex.exec(cleanCode)) !== null) {
+      var inpEl = findInputByName(inputs, match[2]);
+      var raw = inpEl ? inpEl.value.trim() : '';
+      var parsed = parseInt(raw, 10);
+      vars[match[1]] = (isNaN(parsed) || String(parsed) !== raw) ? NaN : parsed;
+    }
+
+    var prRegex = /(?:int\s+)?(\w+)\s*=\s*\(\s*(\w+)\s*%\s*10\s*\)\s*\*\s*\(\s*(\w+)\s*\/\s*10\s*\)\s*;?/;
+    var prMatch = prRegex.exec(cleanCode);
+    if (prMatch) {
+      var n1 = vars[prMatch[2]], n2 = vars[prMatch[3]];
+      if (!isNaN(n1) && !isNaN(n2)) vars[prMatch[1]] = (n1 % 10) * Math.trunc(n2 / 10);
+    }
+
+    var calls = extractBalancedSetTextCalls(cleanCode);
+    calls.forEach(function(call) {
+      var val = evaluateExpr(call.expr, inputs, vars);
+      var targetInp = findInputByName(inputs, call.targetName);
+      if (targetInp) targetInp.value = val;
+      else if (labels[call.targetName]) labels[call.targetName].textContent = val;
+    });
+
+    var searchStart = 0;
+    while (true) {
+      var callIdx = cleanCode.indexOf('JOptionPane.showMessageDialog', searchStart);
+      if (callIdx === -1) break;
+      var openParen = cleanCode.indexOf('(', callIdx);
+      var commaIdx = cleanCode.indexOf(',', openParen);
+      var endStmt = cleanCode.indexOf(');', commaIdx);
+      if (commaIdx !== -1 && endStmt !== -1) {
+        showJOptionPane(evaluateExpr(cleanCode.substring(commaIdx + 1, endStmt).trim(), inputs, vars));
+        searchStart = endStmt + 2;
+      } else break;
+    }
+  }
+
+  function evaluateExpr(expr, inputs, vars) {
+    var trimmed = expr.trim().replace(/^['"]+|['"]+$/g, function(q) {
+      return (trimmed === '""' || trimmed === "''") ? '' : q;
+    });
+    if (expr.trim() === '""' || expr.trim() === "''") return '';
+
+    var intToStrMatch = /^Integer\.toString\(\s*(\w+)\s*\)$/;
+    var m = intToStrMatch.exec(expr.trim());
+    if (m && vars && Object.prototype.hasOwnProperty.call(vars, m[1])) {
+      return isNaN(vars[m[1]]) ? '' : String(vars[m[1]]);
+    }
+
+    var parts = expr.trim().split('+');
+    var result = '';
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (p.charAt(0) === '"' && p.charAt(p.length - 1) === '"') result += p.substring(1, p.length - 1);
+      else if (p.indexOf('.getText()') !== -1) {
+        var inpEl = findInputByName(inputs, p.replace(/\.trim\(\)/g, '').replace('.getText()', '').trim());
+        if (inpEl) result += inpEl.value;
+      } else if (vars && Object.prototype.hasOwnProperty.call(vars, p)) {
+        result += isNaN(vars[p]) ? '' : vars[p];
+      } else result += p;
+    }
+    return result;
+  }
+
+  function showJOptionPane(message) {
+    var dialog = document.createElement('div');
+    dialog.className = 'joptionpane';
+    dialog.innerHTML = '<div class="jop-header">Message</div><div class="jop-body"><div class="jop-icon">i</div><div></div></div><div class="jop-footer"><button>OK</button></div>';
+    dialog.querySelector('.jop-body div:last-child').textContent = message;
+    dialog.querySelector('button').addEventListener('click', function() { dialog.remove(); });
+    document.body.appendChild(dialog);
+  }
+</script>
+</body>
+</html>
